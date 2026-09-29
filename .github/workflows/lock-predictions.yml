@@ -1,9 +1,10 @@
 name: Lock Predictions
 
 on:
-  schedule:
-    # 06:00 UTC every day during the tournament (Jun–Jul 2026)
-    - cron: "0 6 * * *"
+  # Tournament concluded 2026-07-19 (Spain champion). The scheduled run is
+  # retired so the site stays frozen at the final; re-simulating a finished
+  # tournament only re-created a flat "Spain 100%" tail on the charts.
+  # Left as manual-only in case the pipeline ever needs to be re-run by hand.
   workflow_dispatch:  # allow manual trigger
 
 jobs:

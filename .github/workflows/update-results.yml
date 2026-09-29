@@ -1,9 +1,9 @@
 name: Update Results
 
 on:
-  schedule:
-    # Every 3 hours during the tournament
-    - cron: "0 */3 * * *"
+  # Tournament concluded 2026-07-19; all 104 results are in and scored. The
+  # 3-hourly poll is retired to keep the final state frozen. Left as
+  # manual-only in case results ever need to be re-fetched by hand.
   workflow_dispatch:
 
 jobs:
