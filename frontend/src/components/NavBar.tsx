@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/results", label: "Results" },
   { href: "/calibration", label: "Calibration" },
   { href: "/methodology", label: "Methodology" },
+  { href: "/conclusions", label: "Conclusions" },
 ];
 
 export function NavBar() {

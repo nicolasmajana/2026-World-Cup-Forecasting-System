@@ -461,6 +461,82 @@ export async function getPendingResults(): Promise<PendingMatch[]> {
   );
 }
 
+export type ConclusionStats = {
+  scored: number;
+  mean_brier: number | null;
+  outcome_hits: number;
+  played: number;
+  // The pre-tournament favorite and the team that actually won
+  initial_fav: string | null;
+  initial_fav_odds: number | null;
+  champion: string | null;
+  champion_initial_odds: number | null;
+  champion_initial_rank: number | null;
+};
+
+/** End-of-tournament headline numbers for the conclusions page: the live Brier
+ * across every locked prediction, the pick hit rate, and how the actual
+ * champion stood in the model's pre-tournament simulation. */
+export async function getConclusionStats(): Promise<ConclusionStats> {
+  const [agg] = await query<{
+    scored: number;
+    mean_brier: number | null;
+    outcome_hits: number;
+    played: number;
+  }>(
+    `SELECT
+       COUNT(*) FILTER (WHERE p.brier_score IS NOT NULL)::int AS scored,
+       AVG(p.brier_score)::float AS mean_brier,
+       COUNT(*) FILTER (
+         WHERE f.home_goals IS NOT NULL AND (
+              (p.p_home_win >= p.p_draw AND p.p_home_win >= p.p_away_win AND f.home_goals > f.away_goals)
+           OR (p.p_draw     >= p.p_home_win AND p.p_draw     >= p.p_away_win AND f.home_goals = f.away_goals)
+           OR (p.p_away_win >= p.p_home_win AND p.p_away_win >= p.p_draw     AND f.away_goals > f.home_goals)
+         )
+       )::int AS outcome_hits,
+       COUNT(*) FILTER (WHERE f.home_goals IS NOT NULL)::int AS played
+     FROM predictions p
+     JOIN fixtures f ON f.id = p.fixture_id`,
+  );
+
+  // Pre-tournament simulation (earliest run) and the actual final result.
+  const [firstSim] = await query<{ team_odds: TeamOdds[] }>(
+    `SELECT team_odds FROM tournament_sim ORDER BY simulated_at ASC LIMIT 1`,
+  );
+  const [final] = await query<{
+    home: string; away: string; hg: number | null; ag: number | null;
+  }>(
+    `SELECT ht.name AS home, at.name AS away, f.home_goals AS hg, f.away_goals AS ag
+     FROM fixtures f
+     JOIN teams ht ON ht.id = f.home_team_id
+     JOIN teams at ON at.id = f.away_team_id
+     WHERE f.stage = 'f'`,
+  );
+
+  const odds = firstSim?.team_odds ?? [];
+  const ranked = [...odds].sort((a, b) => b.champion - a.champion);
+  const initial_fav = ranked[0]?.name ?? null;
+  const initial_fav_odds = ranked[0]?.champion ?? null;
+
+  let champion: string | null = null;
+  if (final?.hg != null && final?.ag != null) {
+    champion = final.hg > final.ag ? final.home : final.ag > final.hg ? final.away : null;
+  }
+  const champIdx = champion ? ranked.findIndex((t) => t.name === champion) : -1;
+
+  return {
+    scored: agg?.scored ?? 0,
+    mean_brier: agg?.mean_brier ?? null,
+    outcome_hits: agg?.outcome_hits ?? 0,
+    played: agg?.played ?? 0,
+    initial_fav,
+    initial_fav_odds,
+    champion,
+    champion_initial_odds: champIdx >= 0 ? ranked[champIdx].champion : null,
+    champion_initial_rank: champIdx >= 0 ? champIdx + 1 : null,
+  };
+}
+
 /** Every played match with its locked pre-kickoff prediction, newest first. */
 export async function getResultsLog(): Promise<ResultLogRow[]> {
   return query<ResultLogRow>(
