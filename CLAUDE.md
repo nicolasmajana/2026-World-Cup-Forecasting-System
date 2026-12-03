@@ -16,6 +16,7 @@ Python pipeline (GitHub Actions)  →  Supabase (Postgres)
               (Vercel, auto-deploy on push)   Postgres directly via pg)
 ```
 - The FastAPI app in `backend/` exists as an optional API layer but is NOT deployed; the frontend does not use it.
+- FROZEN ARCHIVE (2026-12): the tournament is over and the data is static, so the site no longer depends on a live database. `frontend/src/lib/db.ts` serves every query from a captured snapshot (`frontend/src/data/snapshot.ts`) instead of hitting Postgres; `query()` keys results by SQL+params so pages/queries are unchanged. This happened because the free-tier Supabase project auto-paused and took the whole live site down with 500s. To rebuild the snapshot (needs the DB awake): `SNAPSHOT_RECORD=1 DATABASE_URL=... npx tsx --conditions=react-server scripts/snapshot.mts` from `frontend/`. Supabase can stay paused indefinitely now.
 - Connection pooling matters: the frontend uses Supabase's TRANSACTION pooler (port 6543, serverless-friendly); the pipeline and Actions use the SESSION pooler (port 5432, capped at 15 clients). Mixing these up causes EMAXCONNSESSION errors.
 - Local scripts: run with `pipeline/.venv` and `PYTHONUTF8=1` (Windows console chokes on Unicode otherwise). When the session pooler is flaky, point DATABASE_URL at port 6543.
 
